@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Тапай персонажа</title>
+<style>
+html, body {
+  height: 100%;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  background: url('background.jpg') no-repeat center bottom;
+  background-size: cover;
+  font-family: Arial, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+body, #character {
+  touch-action: manipulation;
+}
+
+#gameWrap {
+  position: relative;
+  width: 90vw;
+  max-width: 400px;
+  text-align: center;
+  margin-bottom: -4px;
+  overflow: visible;
+}
+
+#counter {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 0;           /* убираем пространство между картинкой и цифрой */
+  pointer-events: none;
+  z-index: 10;
+  white-space: nowrap;
+}
+
+#counter img {
+  height: clamp(100px, 10vw, 70px);
+  width: auto;
+  margin: 0;
+  padding: 0;
+  vertical-align: middle; /* выравниваем по центру с цифрой */
+}
+
+#counterNumber {
+  margin: 0;
+  padding: 0;
+  font-weight: bold;
+  font-size: clamp(20px, 6vw, 40px);
+  color: #3c9c44;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+  line-height: 1;             /* чтобы не было лишнего вертикального пространства */
+  transform: translateY(-2px); /* подгони цифру к картинке по вертикали */
+}
+
+/* === Персонаж === */
+#characterWrapper {
+  display: inline-block;
+  transition: transform 0.12s ease;
+  overflow: visible;
+  position: relative;
+  z-index: 5; /* < 15, чтобы быть под меню */
+}
+
+/* === Меню === */
+#gameMenu {
+  display: flex;
+  justify-content: center;
+  margin-top: -4px;
+  height: 120px;          
+  border-radius: 10px;     
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  z-index: 15;             
+  position: relative;
+  background-color: #27792e; /* болотный цвет, полностью непрозрачный */
+}
+
+.menuBtn {
+  flex: 1;                 
+  background-color: #1c441f; /* тот же болотный цвет */
+  color: #fff;
+  font-weight: bold;
+  font-size: clamp(20px, 5vw, 28px);
+  padding: 25px 0;        
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.menuBtn:not(:last-child) {
+  border-right: 1px solid rgba(255,255,255,0.3); 
+}
+
+.menuBtn:hover {
+  background-color: #2e8c34; /* чуть светлее при наведении */
+  transform: scale(1.02);
+}
+
+#character {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  cursor: pointer;
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+.coin {
+  position: absolute;
+  font-size: clamp(14px, 4vw, 24px);
+  font-weight: bold;
+  color: rgb(0, 255, 76);
+  pointer-events: none;
+  animation: coinAnim 0.8s forwards;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+@keyframes coinAnim {
+  0%   {opacity:1; transform:translate(0,0) scale(1);}
+  40%  {transform:translate(0,-26px) scale(1.4);}
+  80%  {transform:translate(0,-48px) scale(1.1); opacity:0.6;}
+  100% {transform:translate(0,-70px) scale(0.6); opacity:0;}
+}
+
+#loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+#loader video {
+  height: 100%;
+  width: auto;  
+  max-width: none;
+  object-fit: contain;
+}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <video autoplay muted playsinline>
+    <source src="pivko.mp4" type="video/mp4">
+    Ваш браузер не поддерживает видео.
+  </video>
+</div>
+
+<div id="gameWrap">
+ <div id="characterWrapper">
+  <img id="character" src="obichni.png" alt="Персонаж">
+</div>
+
+<div id="gameMenu">
+  <button class="menuBtn">Улучшения</button>
+  <button class="menuBtn">Майнинг</button>
+  <button class="menuBtn">Аирдроп</button>
+</div>
+
+<div id="counter">
+  <img src="govno.png" alt="Свинкойнов" id="counterText">
+  <span id="counterNumber">0</span>
+</div>
+</div>
+
+<script>
+(function() {
+  const ch = document.getElementById('character');
+  const wrapper = document.getElementById('characterWrapper');
+  const counter = document.getElementById('counter');
+  const wrap = document.getElementById('gameWrap');
+  const loader = document.getElementById('loader');
+
+  const normal = 'obichni.png';
+  const press = 'jmy.png';
+
+ 
+  const bgMusic = new Audio('mellroy.mp3');
+  bgMusic.loop = true;
+  bgMusic.volume = 0.5;
+  let bgMusicStarted = false;
+
+  function startMusicOnce() {
+      if (!bgMusicStarted) {
+          bgMusic.play().catch(() => {});
+          bgMusicStarted = true;
+      }
+  }
+
+
+  let score = parseInt(localStorage.getItem('svinkoini')) || 0;
+  const counterNumber = document.getElementById('counterNumber');
+counterNumber.textContent = score;
+
+  function createPlus(x, y) {
+    const el = document.createElement('div');
+    el.className = 'coin';
+    el.textContent = '+1';
+    el.style.left = (x - wrap.getBoundingClientRect().left) + 'px';
+    el.style.top = (y - wrap.getBoundingClientRect().top) + 'px';
+    wrap.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function doTap(x, y, times) {
+    for (let i = 0; i < times; i++) {
+      score++;
+      createPlus(x, y);
+      // звук клика удалён
+    }
+    localStorage.setItem('svinkoini', score);
+    const counterNumber = document.getElementById('counterNumber');
+counterNumber.textContent = score;
+
+    wrapper.style.transform = 'scale(1.08)';
+    ch.src = press;
+    setTimeout(() => {
+      wrapper.style.transform = '';
+      ch.src = normal;
+    }, 140);
+
+    startMusicOnce(); // запускаем музыку при первом тапе
+  }
+
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+  if (isTouchDevice) {
+    ch.addEventListener('touchstart', e => {
+      let tcount = e.touches.length;
+      if (tcount > 6) tcount = 6;
+      const touch = e.touches[0];
+      doTap(touch.clientX, touch.clientY, tcount);
+      e.preventDefault();
+    }, { passive: false });
+  } else {
+    ch.addEventListener('pointerdown', e => {
+      doTap(e.clientX, e.clientY, 1);
+      e.preventDefault();
+    });
+  }
+
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      loader.style.display = 'none';
+    }, 4000);
+  });
+})();
+</script>
+
+</body>
+</html>
